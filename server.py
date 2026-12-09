@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 import socket
 import subprocess
 import threading
@@ -12,7 +11,7 @@ END_MARKER = b"<<<END_OF_OUTPUT>>>"
 
 def execute(cmd, timeout=600):
     try:
-        # استخدم stderr=subprocess.STDOUT عشان نضمن إن كل حاجة تظهر
+        # نستخدم shell=True عشان نقدر ننفذ أي أمر
         r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
         out = r.stdout + r.stderr
         if not out.strip():
