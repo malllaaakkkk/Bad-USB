@@ -1,4 +1,4 @@
-cat > /tmp/Bad-USB/server.py << 'EOF'
+
 #!/usr/bin/env python3
 import socket
 import subprocess
@@ -77,4 +77,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-EOF
