@@ -9,27 +9,14 @@ REPO_DIR = "/tmp/Bad-USB"
 PAYLOAD_DIR = os.path.join(REPO_DIR, "payloads")
 END_MARKER = b"<<<END_OF_OUTPUT>>>"
 
-def execute(cmd, timeout=600):
-    try:
-        # نستخدم shell=True عشان نقدر ننفذ أي أمر
-        r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
-        out = r.stdout + r.stderr
-        if not out.strip():
-            return "[+] Command executed (no output)\n"
-        return out
-    except subprocess.TimeoutExpired:
-        return "[!] Timeout\n"
-    except Exception as e:
-        return f"[!] Error: {e}\n"
+def send_response(conn, text):
+    conn.sendall(text.encode() + END_MARKER)
 
 def list_payloads():
     try:
         return sorted([f for f in os.listdir(PAYLOAD_DIR) if f.endswith(".sh")])
     except:
         return []
-
-def send_response(conn, text):
-    conn.sendall(text.encode() + END_MARKER)
 
 def handle_client(conn, addr):
     print(f"[+] Windows connected: {addr[0]}:{addr[1]}")
@@ -45,20 +32,39 @@ def handle_client(conn, addr):
             if line == "EXIT":
                 send_response(conn, "[*] Bye")
                 break
+                
             elif line == "REFRESH":
                 send_response(conn, "SCRIPTS:" + ",".join(list_payloads()))
+                
             elif line.startswith("RUN "):
                 script = line[4:].strip()
                 path = os.path.join(PAYLOAD_DIR, script)
                 if not os.path.exists(path):
                     send_response(conn, f"[!] Script not found: {script}")
                 else:
-                    out = f"[*] Running {script}...\n"
-                    out += execute(f"bash {path}")
-                    send_response(conn, out)
+                    # لو السكريبت بتاع الشل، شغله في الخلفية عشان ميعملش بلوك
+                    if "shell" in script:
+                        subprocess.Popen(f"bash {path}", shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        send_response(conn, f"[*] Launched {script} in background. Check Shell Listener tab.")
+                    else:
+                        # للسكريبتات التانية، اقرأ الـ output أول بأول
+                        send_response(conn, f"[*] Running {script}...\n")
+                        process = subprocess.Popen(f"bash {path}", shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                        for output_line in iter(process.stdout.readline, ""):
+                            send_response(conn, output_line)
+                        process.wait()
+                        send_response(conn, "[+] Script finished.\n")
+
             elif line.startswith("CMD "):
                 cmd = line[4:].strip()
-                send_response(conn, execute(cmd))
+                try:
+                    r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=60)
+                    out = r.stdout + r.stderr
+                    if not out.strip():
+                        out = "[+] Command executed (no output)\n"
+                    send_response(conn, out)
+                except Exception as e:
+                    send_response(conn, f"[!] Error: {e}\n")
             else:
                 send_response(conn, "[!] Unknown.")
     except Exception as e:
