@@ -30,7 +30,8 @@ echo ""
 
 echo "=== WIFI NETWORKS (NEARBY) ==="
 if command -v nmcli &> /dev/null; then
-    nmcli -t -f SSID,BSSID,SIGNAL,SECURITY dev wifi list --rescan no 2>/dev/null || echo "WiFi scan failed or no adapter."
+    # ضفنا timeout 5 عشان ميعملش بلوك لو كارت الواي فاي مش موجود
+    timeout 5 nmcli -t -f SSID,BSSID,SIGNAL,SECURITY dev wifi list --rescan yes 2>/dev/null || echo "WiFi scan skipped (Timeout or no adapter)."
 else
     echo "nmcli not installed."
 fi
@@ -38,7 +39,8 @@ echo ""
 
 echo "=== BLUETOOTH DEVICES (KNOWN) ==="
 if command -v bluetoothctl &> /dev/null; then
-    bluetoothctl devices 2>/dev/null || echo "No known Bluetooth devices."
+    # ضفنا timeout 5 هنا كمان
+    timeout 5 bluetoothctl devices 2>/dev/null || echo "Bluetooth scan skipped (Timeout)."
 else
     echo "bluetoothctl not installed."
 fi
@@ -56,6 +58,7 @@ echo "=== TOP 10 PROCESSES ==="
 ps aux --sort=-%cpu | head -n 11
 } > "$DATA_FILE"
 
+# توليد تقرير HTML
 python3 -c "
 import datetime
 
