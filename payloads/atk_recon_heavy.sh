@@ -1,11 +1,9 @@
 #!/bin/bash
 echo "[*] Starting Advanced Recon (OS, WiFi, Bluetooth, Network)..."
 
-# Define the output data file
 DATA_FILE="/tmp/recon_data.txt"
 HTML_FILE="/tmp/recon_report.html"
 
-# Collect all information
 {
 echo "=== OPERATING SYSTEM ==="
 lsb_release -a 2>/dev/null || cat /etc/os-release
@@ -58,7 +56,6 @@ echo "=== TOP 10 PROCESSES ==="
 ps aux --sort=-%cpu | head -n 11
 } > "$DATA_FILE"
 
-# Generate HTML Report using Python (built-in libraries only)
 python3 -c "
 import datetime
 
@@ -72,7 +69,6 @@ except Exception as e:
     print(f'Error reading data: {e}')
     exit(1)
 
-# Simple HTML structure with Red/Yellow Hacker theme
 html = f'''<!DOCTYPE html>
 <html>
 <head>
@@ -87,7 +83,7 @@ html = f'''<!DOCTYPE html>
 </head>
 <body>
     <div class='container'>
-        <h1>💀 KALI TARGET - ADVANCED RECON REPORT</h1>
+        <h1>KALI TARGET - ADVANCED RECON REPORT</h1>
         <div class='meta'>Generated: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</div>
         <pre>{raw_data}</pre>
     </div>
@@ -100,3 +96,7 @@ with open(html_file, 'w') as f:
 print('[+] Recon complete!')
 print(f'[+] Report saved to: {html_file}')
 "
+
+echo ""
+echo "=== RAW DATA ==="
+cat "$DATA_FILE"
