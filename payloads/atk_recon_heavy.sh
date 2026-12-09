@@ -1,25 +1,102 @@
 #!/bin/bash
-REPORT="/tmp/recon_report_$(date +%s).txt"
+echo "[*] Starting Advanced Recon (OS, WiFi, Bluetooth, Network)..."
+
+# Define the output data file
+DATA_FILE="/tmp/recon_data.txt"
+HTML_FILE="/tmp/recon_report.html"
+
+# Collect all information
 {
-echo "=== KERNEL & OS ==="
+echo "=== OPERATING SYSTEM ==="
+lsb_release -a 2>/dev/null || cat /etc/os-release
 uname -a
-cat /etc/os-release
-echo -e "\n=== USERS ==="
-cat /etc/passwd | grep -v "nologin"
-echo -e "\n=== SUDOERS ==="
-sudo cat /etc/sudoers 2>/dev/null
-echo -e "\n=== NETWORK ==="
-ip a
-ss -tunp
+echo ""
+
+echo "=== HARDWARE INFO ==="
+lscpu | grep "Model name"
+free -h
+echo ""
+
+echo "=== CURRENT USER & PRIVILEGES ==="
+whoami
+id
+echo ""
+
+echo "=== NETWORK INTERFACES & IPs ==="
+ip -brief address
+echo ""
+
+echo "=== ROUTING TABLE ==="
 ip route
-echo -e "\n=== CRON JOBS ==="
-ls -la /etc/cron* 2>/dev/null
-crontab -l 2>/dev/null
-echo -e "\n=== SUID BINARIES ==="
-find / -perm -4000 -type f 2>/dev/null
-echo -e "\n=== WRITABLE FILES ==="
-find / -writable -type f 2>/dev/null | head -n 20
-echo -e "\n=== SSH KEYS ==="
-find / -name "id_rsa" -o -name "authorized_keys" 2>/dev/null
-} > $REPORT
-echo "[+] Recon complete. Report saved at $REPORT"
+echo ""
+
+echo "=== WIFI NETWORKS (NEARBY) ==="
+if command -v nmcli &> /dev/null; then
+    nmcli -t -f SSID,BSSID,SIGNAL,SECURITY dev wifi list --rescan no 2>/dev/null || echo "WiFi scan failed or no adapter."
+else
+    echo "nmcli not installed."
+fi
+echo ""
+
+echo "=== BLUETOOTH DEVICES (KNOWN) ==="
+if command -v bluetoothctl &> /dev/null; then
+    bluetoothctl devices 2>/dev/null || echo "No known Bluetooth devices."
+else
+    echo "bluetoothctl not installed."
+fi
+echo ""
+
+echo "=== ACTIVE USB DEVICES ==="
+lsusb
+echo ""
+
+echo "=== LOGGED IN USERS ==="
+who
+echo ""
+
+echo "=== TOP 10 PROCESSES ==="
+ps aux --sort=-%cpu | head -n 11
+} > "$DATA_FILE"
+
+# Generate HTML Report using Python (built-in libraries only)
+python3 -c "
+import datetime
+
+data_file = '$DATA_FILE'
+html_file = '$HTML_FILE'
+
+try:
+    with open(data_file, 'r', errors='replace') as f:
+        raw_data = f.read()
+except Exception as e:
+    print(f'Error reading data: {e}')
+    exit(1)
+
+# Simple HTML structure with Red/Yellow Hacker theme
+html = f'''<!DOCTYPE html>
+<html>
+<head>
+    <title>Kali Recon Report</title>
+    <style>
+        body {{ font-family: 'Courier New', Courier, monospace; background-color: #1a0000; color: #ff4d4d; padding: 20px; }}
+        h1 {{ color: #ff4d4d; border-bottom: 2px solid #ff4d4d; padding-bottom: 10px; }}
+        .container {{ max-width: 1000px; margin: auto; background: #0d0000; padding: 30px; border-radius: 10px; border: 1px solid #330000; }}
+        .meta {{ color: #999; margin-bottom: 20px; }}
+        pre {{ background: #000; color: #00ff00; padding: 15px; border-radius: 5px; overflow-x: auto; border: 1px solid #333; }}
+    </style>
+</head>
+<body>
+    <div class='container'>
+        <h1>💀 KALI TARGET - ADVANCED RECON REPORT</h1>
+        <div class='meta'>Generated: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</div>
+        <pre>{raw_data}</pre>
+    </div>
+</body>
+</html>'''
+
+with open(html_file, 'w') as f:
+    f.write(html)
+
+print('[+] Recon complete!')
+print(f'[+] Report saved to: {html_file}')
+"
