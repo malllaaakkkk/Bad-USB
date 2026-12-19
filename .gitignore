@@ -1,4 +1,7 @@
-﻿dashboard.py
+﻿*.db
 kali_outputs/
+venv/
 __pycache__/
 *.pyc
+windows_dashboard/
+setup_dashboard.py

@@ -1,102 +1,129 @@
 #!/bin/bash
-echo "[*] Starting Advanced Recon (OS, WiFi, Bluetooth, Network)..."
-
-DATA_FILE="/tmp/recon_data.txt"
-HTML_FILE="/tmp/recon_report.html"
+OUT_JSON="/tmp/recon_result.json"
 
 {
-echo "=== OPERATING SYSTEM ==="
-lsb_release -a 2>/dev/null || cat /etc/os-release
-uname -a
-echo ""
+  echo "[*] Collecting recon data..."
+} >&2
 
-echo "=== HARDWARE INFO ==="
-lscpu | grep "Model name"
-free -h
-echo ""
+python3 << 'PYEOF'
+import json, subprocess, datetime, os, re
 
-echo "=== CURRENT USER & PRIVILEGES ==="
-whoami
-id
-echo ""
+def run(cmd):
+    try:
+        return subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=30).stdout.strip()
+    except Exception as e:
+        return f"ERROR: {e}"
 
-echo "=== NETWORK INTERFACES & IPs ==="
-ip -brief address
-echo ""
+data = {
+    "script": "atk_recon_heavy.sh",
+    "timestamp": datetime.datetime.now().isoformat(),
+    "target": "kali",
+    "status": "success",
+    "sections": {}
+}
 
-echo "=== ROUTING TABLE ==="
-ip route
-echo ""
+# OS
+os_release = run("cat /etc/os-release")
+os_name = re.search(r'PRETTY_NAME="(.+)"', os_release)
+data["sections"]["os"] = {
+    "name": os_name.group(1) if os_name else "Unknown",
+    "kernel": run("uname -r"),
+    "arch": run("uname -m"),
+    "hostname": run("hostname")
+}
 
-echo "=== WIFI NETWORKS (NEARBY) ==="
-if command -v nmcli &> /dev/null; then
-    nmcli -t -f SSID,BSSID,SIGNAL,SECURITY dev wifi list --rescan no 2>/dev/null || echo "WiFi scan failed or no adapter."
-else
-    echo "nmcli not installed."
-fi
-echo ""
+# Hardware
+cpu = run("lscpu | grep 'Model name' | cut -d: -f2").strip()
+mem = run("free -h | awk '/Mem:/ {print $2}'")
+data["sections"]["hardware"] = {
+    "cpu": cpu or "Unknown",
+    "ram_total": mem,
+    "disk": run("df -h / | awk 'NR==2 {print $2}'")
+}
 
-echo "=== BLUETOOTH DEVICES (KNOWN) ==="
-if command -v bluetoothctl &> /dev/null; then
-    bluetoothctl devices 2>/dev/null || echo "No known Bluetooth devices."
-else
-    echo "bluetoothctl not installed."
-fi
-echo ""
+# User
+data["sections"]["user"] = {
+    "name": run("whoami"),
+    "uid": run("id -u"),
+    "groups": run("id -Gn").split(),
+    "sudo_l": run("sudo -n -l 2>/dev/null | head -20")
+}
 
-echo "=== ACTIVE USB DEVICES ==="
-lsusb
-echo ""
-
-echo "=== LOGGED IN USERS ==="
-who
-echo ""
-
-echo "=== TOP 10 PROCESSES ==="
-ps aux --sort=-%cpu | head -n 11
-} > "$DATA_FILE"
-
-python3 -c "
-import datetime
-
-data_file = '$DATA_FILE'
-html_file = '$HTML_FILE'
-
+# Network
+interfaces = []
+ip_out = run("ip -j address 2>/dev/null")
 try:
-    with open(data_file, 'r', errors='replace') as f:
-        raw_data = f.read()
-except Exception as e:
-    print(f'Error reading data: {e}')
-    exit(1)
+    ip_data = json.loads(ip_out)
+    for iface in ip_data:
+        if iface.get("addr_info"):
+            for addr in iface["addr_info"]:
+                interfaces.append({
+                    "name": iface.get("ifname"),
+                    "ip": addr.get("local"),
+                    "family": addr.get("family"),
+                    "mac": iface.get("address")
+                })
+except:
+    interfaces.append({"raw": run("ip -brief address")})
 
-html = f'''<!DOCTYPE html>
-<html>
-<head>
-    <title>Kali Recon Report</title>
-    <style>
-        body {{ font-family: 'Courier New', Courier, monospace; background-color: #1a0000; color: #ff4d4d; padding: 20px; }}
-        h1 {{ color: #ff4d4d; border-bottom: 2px solid #ff4d4d; padding-bottom: 10px; }}
-        .container {{ max-width: 1000px; margin: auto; background: #0d0000; padding: 30px; border-radius: 10px; border: 1px solid #330000; }}
-        .meta {{ color: #999; margin-bottom: 20px; }}
-        pre {{ background: #000; color: #00ff00; padding: 15px; border-radius: 5px; overflow-x: auto; border: 1px solid #333; }}
-    </style>
-</head>
-<body>
-    <div class='container'>
-        <h1>KALI TARGET - ADVANCED RECON REPORT</h1>
-        <div class='meta'>Generated: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</div>
-        <pre>{raw_data}</pre>
-    </div>
-</body>
-</html>'''
+data["sections"]["network"] = {
+    "interfaces": interfaces,
+    "gateway": run("ip route | awk '/default/ {print $3}'"),
+    "dns": run("cat /etc/resolv.conf | grep nameserver").splitlines()
+}
 
-with open(html_file, 'w') as f:
-    f.write(html)
+# WiFi
+wifi = []
+nmcli_out = run("nmcli -t -f SSID,BSSID,SIGNAL,SECURITY dev wifi list --rescan no 2>/dev/null")
+for line in nmcli_out.splitlines():
+    parts = line.split(":")
+    if len(parts) >= 4 and parts[0]:
+        wifi.append({
+            "ssid": parts[0],
+            "bssid": parts[1],
+            "signal": parts[2],
+            "security": parts[3]
+        })
+data["sections"]["wifi"] = wifi
 
-print('[+] Recon complete!')
-print(f'[+] Report saved to: {html_file}')
-"
+# Bluetooth
+bt = []
+bt_out = run("bluetoothctl devices 2>/dev/null")
+for line in bt_out.splitlines():
+    m = re.match(r"Device (\S+) (.+)", line)
+    if m:
+        bt.append({"mac": m.group(1), "name": m.group(2)})
+data["sections"]["bluetooth"] = bt
 
-echo ""
-echo "=== RAW DATA ==="
-cat "$DATA_FILE"
+# USB
+usb = []
+usb_out = run("lsusb 2>/dev/null")
+for line in usb_out.splitlines():
+    usb.append({"raw": line})
+data["sections"]["usb"] = usb
+
+# Logged in users
+data["sections"]["users_logged"] = run("who").splitlines()
+
+# Top processes
+top_procs = []
+ps_out = run("ps aux --sort=-%cpu | head -11 | tail -10")
+for line in ps_out.splitlines():
+    parts = line.split(None, 10)
+    if len(parts) >= 11:
+        top_procs.append({
+            "user": parts[0],
+            "pid": parts[1],
+            "cpu": parts[2],
+            "mem": parts[3],
+            "cmd": parts[10][:100]
+        })
+data["sections"]["top_processes"] = top_procs
+
+with open("/tmp/recon_result.json", "w") as f:
+    json.dump(data, f, indent=2)
+
+print(json.dumps(data))
+PYEOF
+
+echo "[+] Recon complete: /tmp/recon_result.json"
