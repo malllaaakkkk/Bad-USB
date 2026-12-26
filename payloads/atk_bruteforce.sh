@@ -1,9 +1,11 @@
 #!/bin/bash
 # Brute force attack on target services (SSH, FTP, etc.)
 # Outputs JSON for dashboard
-
 OUT_FILE="/tmp/bruteforce_result.json"
-TARGET="127.0.0.1"          # localhost = Kali itself (change if needed)
+
+# Dynamic TARGET_IP from environment variable
+TARGET="${TARGET_IP:-127.0.0.1}"
+
 USERLIST="/tmp/Bad-USB/wordlists/users.txt"
 PASSLIST="/tmp/Bad-USB/wordlists/passwords.txt"
 
@@ -56,7 +58,6 @@ fi
 # Build JSON
 python3 - "$FOUND_USER" "$FOUND_PASS" "$TARGET" "$HYDRA_OUT" << 'PYEOF'
 import json, sys, datetime
-
 user, password, target, raw = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 
 result = {

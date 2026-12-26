@@ -1,8 +1,10 @@
 #!/bin/bash
+# Reconnaissance script - collects system info
+# Outputs JSON for dashboard
 OUT_JSON="/tmp/recon_result.json"
 
 {
-  echo "[*] Collecting recon data..."
+    echo "[*] Collecting recon data..."
 } >&2
 
 python3 << 'PYEOF'
@@ -17,7 +19,7 @@ def run(cmd):
 data = {
     "script": "atk_recon_heavy.sh",
     "timestamp": datetime.datetime.now().isoformat(),
-    "target": "kali",
+    "target": os.environ.get("TARGET_IP", "kali"),
     "status": "success",
     "sections": {}
 }
