@@ -1,7 +1,23 @@
-﻿*.db
-kali_outputs/
-venv/
+﻿# Python
 __pycache__/
-*.pyc
-windows_dashboard/
-setup_dashboard.py
+*.py[cod]
+*.pyo
+*.pyd
+
+# Database
+*.db
+
+# Outputs
+kali_outputs/
+
+# Config (local only)
+config.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+Thumbs.db
+.DS_Store
