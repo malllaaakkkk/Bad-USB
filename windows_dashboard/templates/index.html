@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Kali Control Center</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+</head>
+<body>
+<div class="app">
+<header class="header">
+    <h1>⚡ KALI CONTROL CENTER</h1>
+    <div style="display: flex; gap: 10px; align-items: center;">
+        <button id="settings-btn" onclick="openSettings()" title="Settings">⚙️</button>
+        <div id="status" class="status offline">● Disconnected</div>
+    </div>
+</header>
+
+<!-- Settings Modal -->
+<div id="settings-modal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeSettings()">&times;</span>
+        <h2>Connection Settings</h2>
+        <label>Kali Linux IP Address:</label>
+        <input type="text" id="settings-ip" placeholder="192.168.x.x">
+        <button onclick="saveSettings()">Save & Reconnect</button>
+    </div>
+</div>
+
+<nav class="tabs">
+    <button class="tab active" data-tab="recon">📊 Recon</button>
+    <button class="tab" data-tab="scripts">⚡ Scripts</button>
+    <button class="tab" data-tab="terminal">💻 Terminal</button>
+    <button class="tab" data-tab="history">📜 History</button>
+    <button class="tab" data-tab="shell">💀 Shell</button>
+</nav>
+
+<section id="tab-recon" class="tab-content active">
+    <div class="toolbar">
+        <h2>Target Recon Overview</h2>
+        <div>
+            <button onclick="loadLatestRecon()">🔄 Refresh</button>
+            <button onclick="exportHTML()">💾 Export HTML</button>
+        </div>
+    </div>
+    <div id="recon-cards" class="cards-grid">
+        <div class="empty">No recon data yet. Run <code>atk_recon_heavy.sh</code> from Scripts tab.</div>
+    </div>
+</section>
+
+<section id="tab-scripts" class="tab-content">
+    <div class="toolbar">
+        <h2>Available Payloads</h2>
+        <button onclick="refreshScripts()">🔄 Refresh</button>
+    </div>
+    <div id="scripts-list" class="scripts-grid"></div>
+    <div class="output-panel">
+        <h3>Output</h3>
+        <pre id="script-output"></pre>
+    </div>
+</section>
+
+<section id="tab-terminal" class="tab-content">
+    <div class="terminal-wrap">
+        <pre id="terminal-output" class="terminal"></pre>
+        <div class="input-row">
+            <span class="prompt">$</span>
+            <input id="cmd-input" placeholder="Enter command..." autocomplete="off">
+            <button onclick="sendCommand()">Send</button>
+        </div>
+    </div>
+</section>
+
+<section id="tab-history" class="tab-content">
+    <div class="toolbar">
+        <h2>Saved Results</h2>
+        <button onclick="loadHistory()">🔄 Reload</button>
+    </div>
+    <div class="history-layout">
+        <div id="history-list" class="history-list"></div>
+        <div class="history-detail">
+            <h3>Details</h3>
+            <pre id="history-detail"></pre>
+        </div>
+    </div>
+</section>
+
+<section id="tab-shell" class="tab-content">
+    <div class="shell-wrap">
+        <div class="shell-info">Reverse shell listener: port 4445 (start on Kali via atk_shell.sh)</div>
+        <pre id="shell-output" class="terminal shell"></pre>
+        <div class="input-row">
+            <span class="prompt shell-prompt">shell &gt;</span>
+            <input id="shell-input" placeholder="Shell command..." autocomplete="off">
+            <button onclick="sendShellCommand()">Send</button>
+        </div>
+    </div>
+</section>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>
